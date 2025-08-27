@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point and Line Equation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        .container {
+            background: #fff;
+            padding: 2rem 3rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .value {
+            font-size: 1.5rem;
+            margin: 1rem 0;
+            color: #333;
+        }
+        button {
+            padding: 0.5rem 1.5rem;
+            font-size: 1rem;
+            border: none;
+            border-radius: 5px;
+            background: #0078d7;
+            color: #fff;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #005fa3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Random Point and Line</h1>
+        <div class="value" id="point"></div>
+        <div class="value" id="line"></div>
+        <button onclick="generate()">New Values</button>
+        <button onclick="toggleSolution()" id="solutionBtn">Show Solution</button>
+        <div class="solution-box" id="solutionBox">
+            <div class="solution-title">Solution</div>
+            <div class="solution-answer" id="solutionAnswer"></div>
+            <div class="solution-equation" id="solutionEquation"></div>
+            <canvas id="solutionGraph" width="300" height="300"></canvas>
+        </div>
+    </div>
+    <script>
+        let current = {};
+        function getRandomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generate() {
+            // Decide randomly if the point should be on the line (50% chance)
+            const onLine = Math.random() < 0.5;
+            // Random line: y = mx + b
+            let m = getRandomInt(-10, 10);
+            // Avoid m = 0 only if both x and y are random, but allow for variety
+            let b = getRandomInt(-10, 10);
+            let x = getRandomInt(-10, 10);
+            let y;
+            if (onLine) {
+                // Pick x, m, b, then compute y so point is on the line
+                y = m * x + b;
+                // If y is out of bounds, re-pick x until in bounds
+                let tries = 0;
+                while ((y < -10 || y > 10) && tries < 20) {
+                    x = getRandomInt(-10, 10);
+                    y = m * x + b;
+                    tries++;
+                }
+                // If still out of bounds, just clamp
+                if (y < -10) y = -10;
+                if (y > 10) y = 10;
+            } else {
+                // Pick x, y, m, b all random, but ensure y != m*x+b
+                y = getRandomInt(-10, 10);
+                // If by chance y == m*x+b, offset y by 1 (if in bounds)
+                if (y === m * x + b) {
+                    if (y < 10) y++;
+                    else y--;
+                }
+            }
+            document.getElementById('point').textContent = `Point: (${x}, ${y})`;
+            // Format slope
+            let mStr = m === 0 ? '' : (m === 1 ? '' : (m === -1 ? '-' : m));
+            let bStr = b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`);
+            let eq = m === 0 ? `y = ${b}` : `y = ${mStr}x${bStr}`;
+            document.getElementById('line').textContent = `Line: ${eq}`;
+            current = {x, y, m, b, eq};
+            // Hide solution box on new values
+            document.getElementById('solutionBox').classList.remove('expanded');
+            document.getElementById('solutionBtn').textContent = 'Show Solution';
+        }
+
+        function toggleSolution() {
+            const box = document.getElementById('solutionBox');
+            if (box.classList.contains('expanded')) {
+                box.classList.remove('expanded');
+                document.getElementById('solutionBtn').textContent = 'Show Solution';
+            } else {
+                showSolution();
+                box.classList.add('expanded');
+                document.getElementById('solutionBtn').textContent = 'Hide Solution';
+            }
+        }
+
+        function showSolution() {
+            const {x, y, m, b, eq} = current;
+            // Calculate y = mx + b
+            const y_calc = m * x + b;
+            const isOnLine = y === y_calc;
+            document.getElementById('solutionAnswer').textContent = isOnLine ? 'Yes, the point is on the line.' : 'No, the point is not on the line.';
+            // Equation with values plugged in
+            let eqStr = `y = ${m} * ${x} + ${b} → y = ${m*x} + ${b} → y = ${y_calc}`;
+            eqStr += `, so y = ${y}, which is${isOnLine ? '' : ' not'} equal to ${y_calc}.`;
+            document.getElementById('solutionEquation').textContent = eqStr;
+            drawGraph(x, y, m, b);
+        }
+
+        function drawGraph(px, py, m, b) {
+            const canvas = document.getElementById('solutionGraph');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Draw axes
+            ctx.strokeStyle = '#aaa';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, 150); ctx.lineTo(300, 150); // x-axis
+            ctx.moveTo(150, 0); ctx.lineTo(150, 300); // y-axis
+            ctx.stroke();
+            // Draw grid
+            ctx.strokeStyle = '#eee';
+            for (let i = -10; i <= 10; i++) {
+                let x = 150 + i * 15;
+                ctx.beginPath();
+                ctx.moveTo(x, 0); ctx.lineTo(x, 300);
+                ctx.stroke();
+                let y = 150 - i * 15;
+                ctx.beginPath();
+                ctx.moveTo(0, y); ctx.lineTo(300, y);
+                ctx.stroke();
+            }
+            // Draw line y = mx + b
+            ctx.strokeStyle = '#0078d7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            let x1 = -10, x2 = 10;
+            let y1 = m * x1 + b;
+            let y2 = m * x2 + b;
+            // Convert to canvas coords
+            let cx1 = 150 + x1 * 15, cy1 = 150 - y1 * 15;
+            let cx2 = 150 + x2 * 15, cy2 = 150 - y2 * 15;
+            ctx.moveTo(cx1, cy1);
+            ctx.lineTo(cx2, cy2);
+            ctx.stroke();
+            // Draw point
+            ctx.fillStyle = '#e53935';
+            let cpx = 150 + px * 15, cpy = 150 - py * 15;
+            ctx.beginPath();
+            ctx.arc(cpx, cpy, 6, 0, 2 * Math.PI);
+            ctx.fill();
+            // Draw border around point
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(cpx, cpy, 6, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
+
+        // Initial values
+        generate();
+    </script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        .container {
+            background: #fff;
+            padding: 2rem 3rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .value {
+            font-size: 1.5rem;
+            margin: 1rem 0;
+            color: #333;
+        }
+        button {
+            padding: 0.5rem 1.5rem;
+            font-size: 1rem;
+            border: none;
+            border-radius: 5px;
+            background: #0078d7;
+            color: #fff;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #005fa3;
+        }
+        .solution-box {
+            margin-top: 1.5rem;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            max-width: 400px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            transition: max-height 0.3s ease;
+        }
+        .solution-box.expanded {
+            display: flex;
+        }
+        .solution-title {
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+        }
+        .solution-answer {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+        }
+        .solution-equation {
+            font-family: monospace;
+            margin-bottom: 0.5rem;
+        }
+        canvas {
+            margin-top: 0.5rem;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+    </style>
